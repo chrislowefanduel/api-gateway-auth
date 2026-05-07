@@ -28,7 +28,15 @@ import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import static java.util.Collections.emptyList;
 
 public class TrustedStoreCustomResourceHandler implements RequestHandler<CloudFormationCustomResourceEvent, Object> {
-    private static final S3Client S3_CLIENT = S3Client.create();
+    private final S3Client s3Client;
+
+    public TrustedStoreCustomResourceHandler() {
+        this(S3Client.create());
+    }
+
+    TrustedStoreCustomResourceHandler(S3Client s3Client) {
+        this.s3Client = s3Client;
+    }
 
     @Override
     public Object handleRequest(CloudFormationCustomResourceEvent input, Context context) {
@@ -44,7 +52,7 @@ public class TrustedStoreCustomResourceHandler implements RequestHandler<CloudFo
         String concatenatedCert = String.join("\n", ((List<String>) input.getResourceProperties().getOrDefault("Certs", emptyList())));
 
         try {
-            if (requestType == null | concatenatedCert.isEmpty()) {
+            if (requestType == null || concatenatedCert.isEmpty()) {
                 throw new RuntimeException();
             }
 
@@ -54,7 +62,7 @@ public class TrustedStoreCustomResourceHandler implements RequestHandler<CloudFo
                         logger.log("CREATE!");
 
                         responseData.put("Message", "Resource creation successful!");
-                        PutObjectResponse putObjectResponse = S3_CLIENT.putObject(PutObjectRequest.builder()
+                        PutObjectResponse putObjectResponse = s3Client.putObject(PutObjectRequest.builder()
                                 .bucket(bucket)
                                 .key(key)
                                 .build(), RequestBody.fromString(concatenatedCert));
@@ -68,7 +76,7 @@ public class TrustedStoreCustomResourceHandler implements RequestHandler<CloudFo
                     case "Update": {
                         logger.log("UPDATE!");
 
-                        PutObjectResponse putObjectResponse = S3_CLIENT.putObject(PutObjectRequest.builder()
+                        PutObjectResponse putObjectResponse = s3Client.putObject(PutObjectRequest.builder()
                                 .bucket(bucket)
                                 .key(key)
                                 .build(), RequestBody.fromString(concatenatedCert));
@@ -109,7 +117,7 @@ public class TrustedStoreCustomResourceHandler implements RequestHandler<CloudFo
     /**
      * Send a response to CloudFormation regarding progress in creating resource.
      */
-    public final Object sendResponse(
+    public Object sendResponse(
             final CloudFormationCustomResourceEvent input,
             final Context context,
             final String responseStatus,
